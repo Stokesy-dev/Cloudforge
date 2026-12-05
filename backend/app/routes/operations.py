@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import select
 
@@ -25,15 +27,24 @@ def build_logs(build_id: int, db: DbSession, user: CurrentUser):
 def deployment_logs(deployment_id: int, db: DbSession, user: CurrentUser):
     deployment = db.scalar(select(Deployment).join(Project).where(Deployment.id == deployment_id, Project.owner_id == user.id))
     if not deployment: raise HTTPException(404, "Deployment not found")
-    return {"deployment_id": deployment.id, "logs": container_logs(f"cloudforge-project-{deployment.project_id}-deployment-{deployment.id}").output}
+    result = container_logs(f"cloudforge-project-{deployment.project_id}-deployment-{deployment.id}")
+    if not result.ok:
+        raise HTTPException(502, f"Docker logs unavailable: {result.output}")
+    return {"deployment_id": deployment.id, "logs": result.output}
 
 
 @router.post("/deployments/{deployment_id}/stop")
 def stop_deployment(deployment_id: int, db: DbSession, user: CurrentUser):
     deployment = db.scalar(select(Deployment).join(Project).where(Deployment.id == deployment_id, Project.owner_id == user.id))
     if not deployment: raise HTTPException(404, "Deployment not found")
+    if deployment.status == DeploymentStatus.STOPPED:
+        return {"status": deployment.status, "message": "Deployment already stopped"}
+    if deployment.status != DeploymentStatus.RUNNING:
+        raise HTTPException(409, "Only a running deployment can be stopped")
     result = stop_container(f"cloudforge-project-{deployment.project_id}-deployment-{deployment.id}")
-    if result.ok:
-        deployment.status = DeploymentStatus.STOPPED
-        db.commit()
+    if not result.ok:
+        raise HTTPException(502, f"Docker stop failed: {result.output}")
+    deployment.status = DeploymentStatus.STOPPED
+    deployment.stopped_at = datetime.now(UTC)
+    db.commit()
     return {"status": deployment.status, "message": result.output}

@@ -1,6 +1,11 @@
 import os
-os.environ["DATABASE_URL"] = "sqlite:///./test_cloudforge.db"
-os.environ["JWT_SECRET_KEY"] = "test-secret"
+import atexit
+from tempfile import TemporaryDirectory
+_test_directory = TemporaryDirectory()
+atexit.register(_test_directory.cleanup)
+os.environ["DATABASE_URL"] = f"sqlite:///{_test_directory.name}/test_cloudforge.db"
+os.environ["JWT_SECRET_KEY"] = "cloudforge-local-test-secret-only-123456"
+os.environ["TRUSTED_REPOSITORIES"] = "org/repo@main"
 import pytest
 from fastapi.testclient import TestClient
 from app.db.session import Base, engine
