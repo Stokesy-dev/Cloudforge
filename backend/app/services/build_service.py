@@ -18,9 +18,10 @@ def run_build(db: Session, project: Project, build: Build) -> Build:
     db.commit()
     if not project.repository_url:
         return _fail(db, build, "Project has no GitHub repository configured")
-    os.makedirs(get_settings().workspace_dir, exist_ok=True)
-    workdir = Path(tempfile.mkdtemp(prefix="cloudforge-", dir=get_settings().workspace_dir))
+    workdir = None
     try:
+        os.makedirs(get_settings().workspace_dir, exist_ok=True)
+        workdir = Path(tempfile.mkdtemp(prefix="cloudforge-", dir=get_settings().workspace_dir))
         clone = subprocess.run(["git", "clone", "--depth", "1", "--branch", project.default_branch, project.repository_url, str(workdir / "repo")], capture_output=True, text=True, timeout=180, check=False)
         build.logs = (clone.stdout + "\n" + clone.stderr).strip()
         if clone.returncode != 0:
@@ -30,7 +31,7 @@ def run_build(db: Session, project: Project, build: Build) -> Build:
             return _fail(db, build, "No Dockerfile found in repository")
         sha = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True, check=False).stdout.strip()
         build.commit_sha = sha
-        build.image_name = f"cloudforge/{project.name.lower().replace(' ', '-') }"
+        build.image_name = f"cloudforge/project-{project.id}"
         build.image_tag = f"build-{build.id}"
         result = build_image(str(repo), f"{build.image_name}:{build.image_tag}")
         build.logs += "\n" + result.output
@@ -41,8 +42,11 @@ def run_build(db: Session, project: Project, build: Build) -> Build:
         db.commit()
         db.refresh(build)
         return build
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return _fail(db, build, str(error))
     finally:
-        shutil.rmtree(workdir, ignore_errors=True)
+        if workdir is not None:
+            shutil.rmtree(workdir, ignore_errors=True)
 
 
 def _fail(db: Session, build: Build, logs: str) -> Build:

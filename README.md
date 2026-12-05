@@ -21,7 +21,7 @@ Builds use the host Docker socket and should only target repositories trusted by
 
 - JWT authentication with bcrypt password hashing
 - Per-user project ownership enforcement
-- GitHub HTTPS URL validation and metadata service
+- Operator-approved GitHub repositories and branches
 - Git clone and Dockerfile detection
 - Docker image build output persisted to MySQL
 - Local container deployment, stop, and logs
@@ -32,33 +32,33 @@ Builds use the host Docker socket and should only target repositories trusted by
 
 Python 3.12, FastAPI, SQLAlchemy 2, MySQL 8, Alembic, React, Vite, Docker Compose, Pytest. `backend/app/` is split into core configuration/security, ORM models, Pydantic schemas, routes, and services. `frontend/src/` contains the dashboard.
 
-## Setup
+## Run locally
 
-Prerequisites: Docker Desktop/Engine with Compose, Git, and a GitHub repository containing a Dockerfile for real builds.
+Use Docker Desktop or Engine with Compose and a trusted GitHub repository whose Dockerfile exposes port 8000. Set the local secret and explicitly approve each repository and branch before opening the dashboard.
 
 ```bash
-cd cloudforge
 cp .env.example .env
-# Set a long JWT_SECRET_KEY in .env
+# Put a generated random secret in JWT_SECRET_KEY in .env.
+openssl rand -hex 32
+# Set TRUSTED_REPOSITORIES in .env to approved owner/repo@branch entries.
 docker compose up --build
 ```
 
-Open http://localhost:5173. API docs are at http://localhost:8000/docs and health is at http://localhost:8000/health.
+The Compose frontend is at [localhost:5173](http://localhost:5173) and the API at [localhost:8000/docs](http://localhost:8000/docs). Both publish to loopback. An empty repository allowlist disables builds and launches. Older projects must satisfy the same allowlist before they can run. Keep access to the dashboard and the host Docker socket local to trusted operators.
 
-For local backend tests without Compose:
+Create a local account, add an approved repository and branch, then select **Build image → Launch container → Container logs → Stop container**. Inspect build logs before launching. If you need the host port assigned to a running container, use `docker port <container-name> 8000/tcp`. The host port is loopback-only. A launch or stop error stays visible when Docker is unavailable. Inspect container logs before stopping because Stop removes the container.
+
+## Test and preview
 
 ```bash
 cd backend
-python3.12 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-pytest -q
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m pytest -q
 ```
 
-The test suite uses an isolated SQLite database and never touches the Compose MySQL instance.
-
-## Example workflow
-
-Register → create a project with an HTTPS GitHub URL → run Build → inspect image tag and logs → Deploy a successful build → inspect local container logs → Stop deployment.
+From the repository root, run `npm --prefix frontend ci` and `npm --prefix frontend run build`. The API tests use an isolated SQLite database. They exercise ownership, repository and branch allowlisting, Git failure, launch and stop failures, and the full lifecycle with simulated Docker responses. Portfolio previews should be read-only screenshots or recordings, with simulated operations labeled where applicable.
 
 ## Future improvements
 

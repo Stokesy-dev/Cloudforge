@@ -27,7 +27,7 @@ def build_image(context: str, image: str) -> CommandResult:
 
 
 def start_container(image: str, name: str, port: int = 8000) -> CommandResult:
-    result = _run(["docker", "run", "--detach", "--name", name, "--publish", f"{port}:{port}", image])
+    result = _run(["docker", "run", "--detach", "--name", name, "--publish", f"127.0.0.1::{port}", image])
     return CommandResult(result.ok, result.output, result.output.splitlines()[-1][:128] if result.ok and result.output else None)
 
 

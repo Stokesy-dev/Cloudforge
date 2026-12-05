@@ -1,3 +1,4 @@
+import re
 from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
@@ -36,9 +37,12 @@ class ProjectCreate(BaseModel):
     @field_validator("repository_url")
     @classmethod
     def validate_repo(cls, value: str | None) -> str | None:
-        if value and not (value.startswith("https://github.com/") or value.startswith("git@github.com:")):
-            raise ValueError("repository_url must be a GitHub URL")
-        return value
+        if value is None:
+            return None
+        match = re.fullmatch(r"(?:https://github\.com/|git@github\.com:)([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)(?:/)?", value)
+        if not match or any(part in (".", "..") for part in match[1].split("/")):
+            raise ValueError("Use a GitHub owner and repository URL")
+        return f"https://github.com/{match[1].removesuffix('.git')}"
 
 
 class ProjectUpdate(ProjectCreate):
