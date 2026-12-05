@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import axios from 'axios';
 import './style.css';
+import Walkthrough from './Walkthrough';
 
 const api = axios.create({ baseURL: '/api' });
 const getToken = () => localStorage.getItem('cloudforge-token') || localStorage.getItem('token');
@@ -201,4 +202,6 @@ function App() {
   </main>;
 }
 
-createRoot(document.getElementById('root')).render(<App/>);
+createRoot(document.getElementById('root')).render(
+  import.meta.env.VITE_CLOUDFORGE_PUBLIC_DEMO === 'true' ? <Walkthrough /> : <App />
+);

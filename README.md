@@ -82,3 +82,7 @@ Kubernetes/cloud deployment, a container registry, WebSocket log streaming, GitH
 8. What happens if a Docker build times out?
 9. How would you stream logs over WebSockets?
 10. How would this evolve toward Kubernetes without changing the API contract?
+
+## Public read-only app
+
+The root Dockerfile runs a separate public app on `PORT` (default 10000). React displays the simulated build, launch, logs and stop stages using a read-only FastAPI endpoint. The public image excludes the authenticated project API, Docker CLI, Docker socket and database. The existing Compose setup still runs the trusted local tool.
